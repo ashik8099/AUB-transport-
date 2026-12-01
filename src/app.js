@@ -59,6 +59,7 @@ async function boot() {
     state.reg = page === 'register'
     if (query.get('role') === 'admin') state.role = 'admin'
     if (query.get('registered')) say('Registration successful. Please sign in.')
+    if (query.get('confirm')) say('Account created. Please check your email to confirm it, then sign in.')
     if (state.me) { location.replace(state.me.role === 'admin' ? '/admin/index.html' : '/user/schedules.html'); return }
     await render()
     return
@@ -82,41 +83,62 @@ async function action(a, id) {
   if (a === 'markpaid') {
     const b = state.db.bookings.find(x => String(x.id) === String(id))
     if (!guard(b && b.status !== 'Cancelled', 'Cancelled bookings cannot be marked as paid.', 'w')) return
-    await store.update('bookings', id, { paid: true })
+    const r = await store.update('bookings', id, { paid: true })
+    if (!guard(r.ok, r.error || 'Could not mark this booking as paid.')) return
     say('Marked as paid.')
     return
   }
   if (a === 'togbus') {
     const b = state.db.buses.find(x => String(x.id) === String(id))
     if (!guard(b, 'Bus not found.')) return
-    await store.update('buses', id, { status: b.status === 'Active' ? 'Inactive' : 'Active' })
+    const next = b.status === 'Active' ? 'Inactive' : 'Active'
+    const r = await store.update('buses', id, { status: next })
+    if (!guard(r.ok, r.error || 'Could not update this bus.')) return
+    say(next === 'Active' ? 'Bus activated.' : 'Bus deactivated.')
     return
   }
   if (a === 'delbus') {
-    if (!guard(!state.db.schedules.some(s => String(s.bus) === String(id) && s.status === 'Scheduled'), 'Cancel this bus’s active schedules first.', 'w')) return
-    if (!confirm(T('Delete this bus?'))) return
-    await store.remove('buses', id); say('Bus deleted.'); return
+    if (!confirm(T('Delete this bus? Its schedules and booking history will also be deleted.'))) return
+    const r = await store.remove('buses', id)
+    if (!guard(r.ok, r.error || 'Could not delete this bus.')) return
+    say('Bus deleted.'); return
   }
   if (a === 'delroute') {
-    if (!guard(!state.db.schedules.some(s => String(s.route) === String(id) && s.status === 'Scheduled'), 'Cancel this route’s active schedules first.', 'w')) return
-    if (!confirm(T('Delete this route?'))) return
-    await store.remove('routes', id); say('Route deleted.'); return
+    if (!confirm(T('Delete this route? Its schedules and booking history will also be deleted.'))) return
+    const r = await store.remove('routes', id)
+    if (!guard(r.ok, r.error || 'Could not delete this route.')) return
+    say('Route deleted.'); return
   }
   if (a === 'cansched') {
     if (!confirm(T('Cancel this schedule and its active bookings?'))) return
-    await store.update('schedules', id, { status: 'Cancelled' })
-    await store.cancelScheduleBookings(id)
+    const r = await store.update('schedules', id, { status: 'Cancelled' })
+    if (!guard(r.ok, r.error || 'Could not cancel this schedule.')) return
+    const rb = await store.cancelScheduleBookings(id)
+    if (!guard(rb.ok, rb.error || 'Schedule cancelled, but its bookings could not be updated.')) return
     say('Schedule cancelled with its bookings.')
     return
   }
-  if (a === 'delnotice') { if (confirm(T('Delete this notice?'))) { await store.remove('notices', id) } return }
-  if (a === 'delfb') { if (confirm(T('Delete this feedback?'))) { await store.remove('feedback', id) } return }
+  if (a === 'delnotice') {
+    if (!confirm(T('Delete this notice?'))) return
+    const r = await store.remove('notices', id)
+    if (!guard(r.ok, r.error || 'Could not delete this notice.')) return
+    say('Notice deleted.')
+    return
+  }
+  if (a === 'delfb') {
+    if (!confirm(T('Delete this feedback?'))) return
+    const r = await store.remove('feedback', id)
+    if (!guard(r.ok, r.error || 'Could not delete this feedback.')) return
+    say('Feedback deleted.')
+    return
+  }
   if (a === 'canbook') {
     const b = state.db.bookings.find(x => String(x.id) === String(id) && String(x.uid) === String(state.me.id) && x.status === 'Pending')
     if (!guard(b, 'Cannot cancel this booking.', 'w')) return
     const s = state.db.schedules.find(x => String(x.sch) === String(b.sch))
+    const r = await store.update('bookings', id, { status: 'Cancelled' })
+    if (!guard(r.ok, r.error || 'Could not cancel this booking.')) return
     if (s && s.status === 'Scheduled') await store.adjustSeats(b.sch, 1)
-    await store.update('bookings', id, { status: 'Cancelled' })
     say('Booking cancelled.')
   }
 }
@@ -135,7 +157,8 @@ async function changeStatus(id, ns) {
     if (!guard(!b.seat || !state.db.bookings.some(x => String(x.id) !== String(id) && String(x.sch) === String(b.sch) && Number(x.seat) === Number(b.seat) && x.status !== 'Cancelled'), 'That seat has since been taken.', 'w')) return render()
     delta = -1
   }
-  await store.update('bookings', id, { status: ns })
+  const r = await store.update('bookings', id, { status: ns })
+  if (!guard(r.ok, r.error || 'Could not update this booking.')) return
   if (delta) await store.adjustSeats(b.sch, delta)
   say('Booking updated.')
 }
@@ -156,19 +179,22 @@ async function form(f, d) {
     if (!guard(phoneOk(phone), 'Please enter a valid phone number.')) return
     const r = await store.register({ name, sid, phone, email, pw: d.pw })
     if (!guard(r.ok, r.error)) return
+    if (r.needsConfirm) { go('/login.html?confirm=1'); return }
     go('/login.html?registered=1')
     return
   }
   if (f === 'bus') {
     const number = d.number.trim().toUpperCase(), cap = Number(d.cap)
     if (!guard(len(d.name.trim()) >= 2 && number.length >= 3 && cap >= 1 && cap <= 100 && !state.db.buses.some(b => b.number === number), 'Invalid bus details or duplicate registration number.')) return
-    await store.add('buses', { name: d.name.trim(), number, cap, status: 'Active' })
+    const r = await store.add('buses', { name: d.name.trim(), number, cap, status: 'Active' })
+    if (!guard(r.ok, r.error || 'Could not add this bus.')) return
     say('Bus added.'); return
   }
   if (f === 'route') {
     const fare = Number(d.fare)
     if (!guard(len(d.name.trim()) >= 2 && d.start.trim() && d.end.trim() && d.start.trim().toLowerCase() !== d.end.trim().toLowerCase() && Number.isFinite(fare) && fare >= 0 && fare <= 10000, 'Please provide valid route details.')) return
-    await store.add('routes', { name: d.name.trim(), start: d.start.trim(), end: d.end.trim(), stops: d.stops.trim(), fare })
+    const r = await store.add('routes', { name: d.name.trim(), start: d.start.trim(), end: d.end.trim(), stops: d.stops.trim(), fare })
+    if (!guard(r.ok, r.error || 'Could not add this route.')) return
     say('Route added.'); return
   }
   if (f === 'sched') {
@@ -177,12 +203,14 @@ async function form(f, d) {
     const seats = Number(d.avail), when = new Date(d.date + 'T' + d.time)
     if (!guard(bus && bus.status === 'Active' && route && Number.isInteger(seats) && seats >= 1 && seats <= Number(bus.cap), 'Seats must be between 1 and the bus capacity.')) return
     if (!guard(/^\d{4}-\d{2}-\d{2}$/.test(d.date) && /^\d{2}:\d{2}$/.test(d.time) && !Number.isNaN(when.getTime()) && when > new Date(), 'Pick a date and time in the future.')) return
-    await store.add('schedules', { bus: Number(d.bus), route: Number(d.route), date: d.date, time: d.time, avail: seats, status: 'Scheduled' })
+    const r = await store.add('schedules', { bus: Number(d.bus), route: Number(d.route), date: d.date, time: d.time, avail: seats, status: 'Scheduled' })
+    if (!guard(r.ok, r.error || 'Could not create this schedule.')) return
     say('Schedule created.'); return
   }
   if (f === 'notice') {
     if (!guard(len(d.title.trim()) >= 3 && len(d.body.trim()) >= 5, 'Title needs 3+ and details 5+ characters.')) return
-    await store.add('notices', { title: d.title.trim(), body: d.body.trim(), date: ymd(new Date()) })
+    const r = await store.add('notices', { title: d.title.trim(), body: d.body.trim(), date: ymd(new Date()) })
+    if (!guard(r.ok, r.error || 'Could not publish this notice.')) return
     say('Notice published.'); return
   }
   if (f === 'confirm') {
@@ -195,10 +223,11 @@ async function form(f, d) {
     const cash = d.pay === 'cash'
     if (!guard(['cash', 'bkash', 'nagad'].includes(d.pay), 'Choose a valid payment method.')) return
     if (!guard(cash || d.trx.trim().length >= 6, 'Enter the transaction ID (6+ characters).')) return
-    await store.add('bookings', {
+    const res = await store.add('bookings', {
       uid: state.me.id, student: state.me.name, sid: state.me.sid, sch: s.id, bus: bn(s.bus), route: rn(s.route),
       date: s.date, time: s.time, seat, fare: Number(r.fare), pay: d.pay, trx: d.trx.trim(), paid: false, status: 'Pending'
     })
+    if (!guard(res.ok, res.error || 'Could not create this booking.')) return
     await store.adjustSeats(s.id, -1)
     state.pick = null
     say(`Seat ${seat} requested. ${cash ? 'Pay on board.' : 'Payment recorded.'} Wait for admin approval.`)
@@ -206,19 +235,22 @@ async function form(f, d) {
   }
   if (f === 'feedback') {
     if (!guard(len(d.name.trim()) >= 2 && len(d.text.trim()) >= 5, 'Please enter your name and a short comment.')) return
-    await store.add('feedback', { name: d.name.trim(), rating: Math.min(5, Math.max(1, Number(d.rating) || 5)), text: d.text.trim(), date: ymd(new Date()) })
+    const r = await store.add('feedback', { name: d.name.trim(), rating: Math.min(5, Math.max(1, Number(d.rating) || 5)), text: d.text.trim() })
+    if (!guard(r.ok, r.error || 'Could not send your feedback.')) return
     say('Thank you for your feedback!'); return
   }
   if (f === 'contact') {
     const name = d.name.trim(), email = d.email.trim().toLowerCase(), body = d.body.trim()
     if (!guard(len(name) >= 2 && emailOk(email) && len(body) >= 5, 'Please enter your name, a valid email and a short message.')) return
-    await store.add('messages', { name, email, body, date: ymd(new Date()) })
+    const r = await store.add('messages', { name, email, body })
+    if (!guard(r.ok, r.error || 'Could not send your message.')) return
     say('Message sent. We will get back to you soon.'); return
   }
   if (f === 'prof') {
     const phone = d.phone.trim()
     if (!guard(len(d.name.trim()) >= 2 && phoneOk(phone), 'Please enter a valid name and phone.')) return
-    await store.update('users', state.me.id, { name: d.name.trim(), phone })
+    const r = await store.update('users', state.me.id, { name: d.name.trim(), phone })
+    if (!guard(r.ok, r.error || 'Could not update your profile.')) return
     state.me.name = d.name.trim(); state.me.phone = phone
     say('Profile updated.'); return
   }

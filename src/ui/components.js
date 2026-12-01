@@ -69,7 +69,7 @@ export const bookingChart = () => {
   for (let i = 6; i >= 0; i--) {
     const d = new Date(Date.now() - i * 864e5)
     const k = ymd(d)
-    days.push({ label: d.toLocaleDateString('en', { weekday: 'short' }), n: state.db.bookings.filter(b => b.date === k).length })
+    days.push({ label: d.toLocaleDateString('en', { weekday: 'short' }), n: state.db.bookings.filter(b => String(b.created || b.date || '').slice(0, 10) === k).length })
   }
   const max = Math.max(1, ...days.map(d => d.n))
   return `<div class="chart"><div class="chart-head"><b>Booking activity</b><span class="muted">Last 7 days</span></div><div class="chart-bars">${days.map(d => `<div class="chart-col"><div class="chart-bar" style="height:${Math.max(6, Math.round(d.n / max * 100))}%"><span>${d.n}</span></div><small>${d.label}</small></div>`).join('')}</div></div>`

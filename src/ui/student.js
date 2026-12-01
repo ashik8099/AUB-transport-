@@ -1,10 +1,10 @@
-import { state, esc, live } from '../state.js'
+import { state, esc, upcoming } from '../state.js'
 import { head, table, badge, del, noticeList, routeMap } from './components.js'
 import { icon } from './icons.js'
 
 export const studentViews = {
   sched() {
-    const trips = state.db.schedules.filter(live)
+    const trips = upcoming()
     return head('Bus schedules', 'Find a trip and request a seat.') +
       `<div class="panel">${table(['Bus', 'Route', 'When', 'Seats left', 'Fare', ''], trips.map(s => {
         const r = state.db.routes.find(x => String(x.id) === String(s.route))

@@ -31,8 +31,8 @@ create table if not exists public.routes (
 
 create table if not exists public.schedules (
   id bigint generated always as identity primary key,
-  bus_id bigint not null references public.buses(id) on delete restrict,
-  route_id bigint not null references public.routes(id) on delete restrict,
+  bus_id bigint not null references public.buses(id) on delete cascade,
+  route_id bigint not null references public.routes(id) on delete cascade,
   trip_date date not null,
   trip_time time not null,
   seats_available integer not null check (seats_available >= 0),
@@ -45,7 +45,7 @@ create table if not exists public.bookings (
   user_id uuid not null references auth.users(id) on delete cascade,
   student_name text not null,
   student_id text,
-  schedule_id bigint not null references public.schedules(id) on delete restrict,
+  schedule_id bigint not null references public.schedules(id) on delete cascade,
   bus_name text not null,
   route_name text not null,
   trip_date date not null,
@@ -117,6 +117,16 @@ stable
 set search_path = public
 as $$
   select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
+$$;
+
+create or replace function public.student_count()
+returns integer
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select count(*)::int from public.profiles where role = 'student';
 $$;
 
 create or replace function public.sync_seats()
@@ -194,6 +204,7 @@ create policy "feedback_admin" on public.feedback for delete using (public.is_ad
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
+grant execute on function public.student_count() to anon, authenticated;
 
 insert into public.buses (name, number, capacity, status)
 values ('AUB Campus Express', 'DHAKA-METRO-CHA-1234', 40, 'Active'), ('AUB City Shuttle', 'DHAKA-METRO-CHA-5678', 30, 'Active')

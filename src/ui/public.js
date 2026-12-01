@@ -1,4 +1,4 @@
-import { state, esc, live } from '../state.js'
+import { state, esc, upcoming } from '../state.js'
 import { head, table, noticeList, routeMap, steps, faq, feedbackSec } from './components.js'
 import { icon } from './icons.js'
 
@@ -29,17 +29,17 @@ export const searchBox = () => `<form class="search-card" data-f="search">
   <button class="btn search-submit" type="submit">${icon('search', 17)} Search Trips</button>
 </form>`
 
-const pubSched = list => `<div class="panel"><div class="panel-head"><h3>Upcoming trips</h3></div>${table(['Bus', 'Route', 'When', 'Seats left'], list.map(s => `<tr><td><b>${esc((state.db.buses.find(b => String(b.id) === String(s.bus)) || {}).name || '—')}</b></td><td>${esc((state.db.routes.find(r => String(r.id) === String(s.route)) || {}).name || '—')}</td><td>${esc(s.date)} · ${esc(s.time)}</td><td>${esc(s.avail)}</td></tr>`).join(''), 'No upcoming trips.')}</div>`
+const pubSched = (list, empty = 'No upcoming trips.') => `<div class="panel"><div class="panel-head"><h3>Upcoming trips</h3></div>${table(['Bus', 'Route', 'When', 'Seats left'], list.map(s => `<tr><td><b>${esc((state.db.buses.find(b => String(b.id) === String(s.bus)) || {}).name || '—')}</b></td><td>${esc((state.db.routes.find(r => String(r.id) === String(s.route)) || {}).name || '—')}</td><td>${esc(s.date)} · ${esc(s.time)}</td><td>${esc(s.avail)}</td></tr>`).join(''), empty)}</div>`
 
 export function publicView(p, query = new URLSearchParams()) {
-  const up = state.db.schedules.filter(live)
+  const up = upcoming()
   if (p === 'index') {
-    const students = state.db.users.filter(u => u.role === 'student').length
+    const students = state.db.studentCount || state.db.users.filter(u => u.role === 'student').length
     const stats = [
-      ['calendar', (up.length || 12) + '+', 'Daily Trips'],
-      ['route', state.db.routes.length || 8, 'Active Routes'],
-      ['users', students.toLocaleString(), 'Demo Student Accounts'],
-      ['bus', state.db.buses.length || 5, 'University Buses']
+      ['calendar', up.length, 'Upcoming Trips'],
+      ['route', state.db.routes.length, 'Active Routes'],
+      ['users', students.toLocaleString(), 'Registered Students'],
+      ['bus', state.db.buses.length, 'University Buses']
     ]
     const notices = state.db.notices.length
       ? [...state.db.notices].slice(-3).reverse().map(n => ({ title: n.title, date: n.date, tag: '' }))
@@ -76,7 +76,9 @@ export function publicView(p, query = new URLSearchParams()) {
       })
     }
     if (query.get('date')) list = list.filter(s => s.date === query.get('date'))
-    return head('Bus schedules', 'Upcoming trips. Log in as a user to book a seat.') + searchBox() + pubSched(list)
+    const filtered = query.get('from') || query.get('to')
+    const empty = filtered ? 'No trips run in that direction. All current trips are inbound to AUB Campus.' : 'No upcoming trips.'
+    return head('Bus schedules', 'Upcoming trips. Log in as a user to book a seat.') + searchBox() + pubSched(list, empty)
   }
   if (p === 'routes') return head('Routes', 'Stops and fares for every route.') + `<div class="grid cards">${state.db.routes.map(routeMap).join('') || '<p class="muted">No routes.</p>'}</div>`
   if (p === 'notices') return head('Notices', 'Latest transport announcements.') + noticeList(false)

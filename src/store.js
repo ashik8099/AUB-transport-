@@ -5,7 +5,7 @@ const ME = 'aub_tms_me'
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 const ok = v => ({ ok: true, ...v })
 const err = m => ({ ok: false, error: m })
-const empty = () => ({ users: [], buses: [], routes: [], schedules: [], bookings: [], notices: [], messages: [], feedback: [] })
+const empty = () => ({ users: [], buses: [], routes: [], schedules: [], bookings: [], notices: [], messages: [], feedback: [], studentCount: 0 })
 const nextId = a => a.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1
 
 function seed() {
@@ -26,7 +26,7 @@ function seed() {
   ].map(([name, number, cap], i) => ({ id: i + 1, name, number: `DHAKA-METRO-${number}`, cap, status: 'Active' }))
   const trips = [[1,1,'07:15'],[2,2,'07:30'],[3,3,'07:45'],[4,4,'08:00'],[1,5,'08:15'],[2,6,'08:30'],[3,7,'08:45'],[4,8,'09:00'],[5,1,'16:15'],[1,2,'16:30'],[2,4,'17:00'],[5,6,'17:30']]
   const schedules = trips.map(([bus, route, time], i) => ({ id: i + 1, bus, route, date: day(i < 8 ? 1 : 2), time, avail: buses[bus - 1].cap, status: 'Scheduled' }))
-  const makeBooking = (uid, sch, seat, status, pay, paid) => { const s = schedules[sch - 1], r = routes[s.route - 1], u = users[uid - 1]; if (status !== 'Cancelled') s.avail--; return { id: uid - 1, uid, student: u.name, sid: u.sid, sch, bus: buses[s.bus - 1].name, route: r.name, date: s.date, time: s.time, seat, fare: r.fare, pay, trx: pay === 'cash' ? '' : `DEMO${uid}A8F`, paid, status } }
+  const makeBooking = (uid, sch, seat, status, pay, paid) => { const s = schedules[sch - 1], r = routes[s.route - 1], u = users[uid - 1]; if (status !== 'Cancelled') s.avail--; return { id: uid - 1, uid, student: u.name, sid: u.sid, sch, bus: buses[s.bus - 1].name, route: r.name, date: s.date, time: s.time, seat, fare: r.fare, pay, trx: pay === 'cash' ? '' : `DEMO${uid}A8F`, paid, status, created: day(0) } }
   return { users, buses, routes, schedules,
     bookings: [makeBooking(2,1,3,'Approved','bkash',true),makeBooking(3,1,8,'Pending','cash',false),makeBooking(4,2,5,'Pending','nagad',false),makeBooking(5,3,11,'Approved','bkash',true),makeBooking(6,5,2,'Cancelled','cash',false),makeBooking(7,6,7,'Approved','nagad',true),makeBooking(8,9,4,'Pending','cash',false),makeBooking(9,10,14,'Approved','bkash',true)],
     notices: [
@@ -109,6 +109,13 @@ const demo = {
   },
   async remove(resource, id) {
     const d = readDemo()
+    if (resource === 'buses' || resource === 'routes') {
+      const key = resource === 'buses' ? 'bus' : 'route'
+      const schedIds = d.schedules.filter(s => String(s[key]) === String(id)).map(s => String(s.id))
+      d.bookings = d.bookings.filter(b => !schedIds.includes(String(b.sch)))
+      d.schedules = d.schedules.filter(s => String(s[key]) !== String(id))
+    }
+    if (resource === 'schedules') d.bookings = d.bookings.filter(b => String(b.sch) !== String(id))
     d[resource] = (d[resource] || []).filter(v => String(v.id) !== String(id))
     return writeDemo(d)
   },
@@ -131,7 +138,7 @@ const map = {
   buses: r => ({ id: r.id, name: r.name, number: r.number, cap: r.capacity, status: r.status }),
   routes: r => ({ id: r.id, name: r.name, start: r.start_point, end: r.end_point, stops: r.stops || '', fare: Number(r.fare) }),
   schedules: r => ({ id: r.id, bus: r.bus_id, route: r.route_id, date: r.trip_date, time: String(r.trip_time || '').slice(0, 5), avail: r.seats_available, status: r.status }),
-  bookings: r => ({ id: r.id, uid: r.user_id, student: r.student_name, sid: r.student_id, sch: r.schedule_id, bus: r.bus_name, route: r.route_name, date: r.trip_date, time: String(r.trip_time || '').slice(0, 5), seat: r.seat, fare: Number(r.fare), pay: r.pay_method, trx: r.trx || '', paid: !!r.paid, status: r.status }),
+  bookings: r => ({ id: r.id, uid: r.user_id, student: r.student_name, sid: r.student_id, sch: r.schedule_id, bus: r.bus_name, route: r.route_name, date: r.trip_date, time: String(r.trip_time || '').slice(0, 5), seat: r.seat, fare: Number(r.fare), pay: r.pay_method, trx: r.trx || '', paid: !!r.paid, status: r.status, created: String(r.created_at || '').slice(0, 10) }),
   notices: r => ({ id: r.id, title: r.title, body: r.body, date: r.publish_date }),
   messages: r => ({ id: r.id, name: r.name, email: r.email, body: r.body, date: String(r.created_at || '').slice(0, 10) }),
   feedback: r => ({ id: r.id, name: r.name, rating: r.rating, text: r.text, date: String(r.created_at || '').slice(0, 10) })
@@ -165,6 +172,10 @@ const live = {
       if (error) { console.warn('Could not load ' + table + ':', error.message); return }
       out[key] = (data || []).map(map[key])
     }))
+    out.schedules.sort((a, b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time))
+    out.notices.sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    const { data: students } = await sb.rpc('student_count')
+    if (typeof students === 'number') out.studentCount = students
     return out
   },
   async session() {
@@ -175,7 +186,10 @@ const live = {
   },
   async login(email, pw, role) {
     const { data, error } = await sb.auth.signInWithPassword({ email: String(email).trim().toLowerCase(), password: pw })
-    if (error) return err('Email or password is incorrect.')
+    if (error) {
+      if (/email not confirmed/i.test(error.message)) return err('Please confirm your email before signing in.')
+      return err('Email or password is incorrect.')
+    }
     const { data: profile } = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle()
     if (!profile || profile.role !== role) {
       await sb.auth.signOut()
@@ -184,17 +198,22 @@ const live = {
     return ok({ user: map.users(profile) })
   },
   async register(f) {
-    const { error } = await sb.auth.signUp({
+    const { data, error } = await sb.auth.signUp({
       email: f.email,
       password: f.pw,
       options: { data: { full_name: f.name, student_id: f.sid, phone: f.phone } }
     })
-    return error ? err(error.message) : ok()
+    if (error) return err(error.message)
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return err('This email is already registered.')
+    }
+    if (!data.session) return ok({ needsConfirm: true })
+    return ok()
   },
   async logout() { await sb.auth.signOut() },
   async add(resource, row) {
-    const { data, error } = await sb.from(tables[resource]).insert(toColumns(resource, row)).select().single()
-    return error ? err(error.message) : ok({ id: data.id })
+    const { error } = await sb.from(tables[resource]).insert(toColumns(resource, row))
+    return error ? err(error.message) : ok()
   },
   async update(resource, id, patch) {
     const { error } = await sb.from(tables[resource]).update(toColumns(resource, patch)).eq('id', id)
