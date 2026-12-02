@@ -267,3 +267,5 @@ available project verification command.
 | Changes are not shared between browsers | This is expected in Demo mode; local data is saved only in that browser. Use Supabase mode for shared records. |
 | A passenger cannot request a seat | Confirm the passenger is signed in, the trip is upcoming, and the seat is available. |
 
+
+vercel push line
