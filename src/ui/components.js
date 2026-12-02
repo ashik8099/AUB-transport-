@@ -2,16 +2,21 @@ import { state, esc, ymd, bn, rn, tot, takeToast } from '../state.js'
 import { icon } from './icons.js'
 
 export const badge = s => `<span class="bd ${esc(s)}"><i></i>${esc(s)}</span>`
-export const table = (h, rows, empty = 'Nothing here yet.', id = '') => `<div class="tw"><table${id ? ` data-table="${id}"` : ''}><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${h.length}" class="muted empty-cell">${icon('info', 22)}<span>${empty}</span></td></tr>`}</tbody></table></div>`
-export const filterBar = (id, label) => `<div class="filter-bar">${icon('search', 16)}<input data-a="filter" data-target="${id}" placeholder="${label}" aria-label="${label}"><button class="icon-btn" type="button" data-a="clearfilter" data-target="${id}" title="Clear">${icon('close', 14)}</button></div>`
+export const table = (h, rows, empty = 'Nothing here yet.', id = '') => `<div class="tw"><table${id ? ` data-table="${id}"` : ''}><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${h.length}" class="muted empty-cell">${icon('info', 22)}<span>${empty}</span></td></tr>`}<tr data-filter-empty hidden><td colspan="${h.length}" class="muted empty-cell">${icon('search', 20)}<span>No matching results.</span></td></tr></tbody></table></div>`
+export const filterBar = (id, label) => `<div class="filter-bar"><div class="filter-input-wrap"><input data-a="filter" data-target="${id}" placeholder="${label}" aria-label="${label}"><button class="filter-search" type="button" data-a="applyfilter" data-target="${id}" title="Search" aria-label="Search">${icon('search', 16)}</button></div><button class="icon-btn" type="button" data-a="clearfilter" data-target="${id}" title="Clear search" aria-label="Clear search">${icon('close', 14)}</button></div>`
 export const head = (t, s) => `<div class="page-head"><div><h2>${t}</h2><p class="muted">${s}</p></div></div>`
 export const del = (a, id, label = 'Delete') => `<button class="btn btn-sm btn-danger" data-a="${a}" data-id="${id}">${label}</button>`
-export const toastHtml = () => { const t = takeToast(); return t ? `<div class="toast ${t.k}">${esc(t.t)}</div>` : '' }
+export const toastHtml = () => { const t = takeToast(); return t ? `<div class="toast ${t.k}" role="status" aria-live="polite">${esc(t.t)}</div>` : '' }
 
 export const routeMap = r => {
-  const stops = String(r.stops || '').split(',').map(x => x.trim()).filter(Boolean)
-  const points = [r.start, ...stops, r.end]
-  return `<div class="route-card"><div class="route-card-top"><div><b>${esc(r.name)}</b><span class="muted">${esc(r.start)} → ${esc(r.end)}</span></div><span class="fare">৳${esc(r.fare)}</span></div><div class="rm">${points.map(p => `<div><span>${esc(p)}</span></div>`).join('')}</div></div>`
+  const start = String(r.start || '')
+  const end = String(r.end || '')
+  const stops = [...new Set(String(r.stops || '').split(',').map(x => x.trim()).filter(x => x && x.toLowerCase() !== start.toLowerCase() && x.toLowerCase() !== end.toLowerCase()))]
+  return `<article class="route-card">
+    <div class="route-card-top"><b class="route-name">${esc(r.name)}</b><span class="fare">৳${esc(r.fare)}</span></div>
+    <div class="route-journey"><div class="route-point"><small>FROM</small><b>${esc(start)}</b></div><span class="route-arrow">${icon('arrow', 17)}</span><div class="route-point"><small>TO</small><b>${esc(end)}</b></div></div>
+    <div class="route-stops"><span class="route-stops-label">Via</span><div class="route-stops-list">${stops.length ? stops.map(p => `<span class="route-stop-chip">${esc(p)}</span>`).join('') : '<span class="muted">Direct route</span>'}</div></div>
+  </article>`
 }
 
 export const noticeList = adm => `<div class="stack">${state.db.notices.length
@@ -56,7 +61,7 @@ export const feedbackSec = () => {
 
 export const STEPS = ['Create account', 'Choose a trip and seat', 'Pay online or on board', 'Get approved and travel']
 export const FAQ = [
-  ['How do I book a seat?', 'Create a user account, choose a trip, pick a seat and pay.'],
+  ['How do I book a seat?', 'Create a passenger account, choose a trip, pick a seat and pay.'],
   ['Can I cancel a booking?', 'Yes, while the request is still Pending.'],
   ['Which payment methods are supported?', 'bKash, Nagad or cash on board.'],
   ['Is the payment real?', 'This is a demo build: payments are recorded, not processed.']
@@ -72,7 +77,11 @@ export const bookingChart = () => {
     days.push({ label: d.toLocaleDateString('en', { weekday: 'short' }), n: state.db.bookings.filter(b => String(b.created || b.date || '').slice(0, 10) === k).length })
   }
   const max = Math.max(1, ...days.map(d => d.n))
-  return `<div class="chart"><div class="chart-head"><b>Booking activity</b><span class="muted">Last 7 days</span></div><div class="chart-bars">${days.map(d => `<div class="chart-col"><div class="chart-bar" style="height:${Math.max(6, Math.round(d.n / max * 100))}%"><span>${d.n}</span></div><small>${d.label}</small></div>`).join('')}</div></div>`
+  const total = days.reduce((sum, d) => sum + d.n, 0)
+  return `<div class="chart"><div class="chart-head"><b>Booking activity</b><span class="chart-summary"><b>${total}</b> bookings · Last 7 days</span></div><div class="chart-bars">${days.map(d => {
+    const height = d.n ? Math.max(8, Math.round(d.n / max * 100)) : 0
+    return `<div class="chart-col" aria-label="${d.label}: ${d.n} booking${d.n === 1 ? '' : 's'}"><div class="chart-bar-track" style="--bar-height:${height}%"><span class="chart-value">${d.n}</span><div class="chart-bar ${d.n ? '' : 'is-zero'}"></div></div><small>${d.label}</small></div>`
+  }).join('')}</div></div>`
 }
 
 export const statusChart = () => {

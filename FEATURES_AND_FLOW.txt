@@ -1,0 +1,153 @@
+BANGLA ENTERPRISE TRANSPORT — FEATURE GUIDE
+============================================
+
+WHAT THIS PROJECT IS
+--------------------
+A responsive intercity coach booking demo for Bangladesh. Passengers can browse
+Dhaka routes, schedules, seat availability, notices and reviews. Admin users can
+manage the demo fleet, routes, schedules, booking requests, notices and messages.
+
+The sample locations, passenger names, reviews, bookings and payments are demo
+content. They do not represent real services, people or transactions.
+
+BRAND COLORS
+------------
+Route Navy (#0B3768) is the main interface color for navigation, actions and
+the hero. Coach Orange (#F58220) is the accent for key highlights and the main
+call to action. Evergreen (#087B42) stays as a small logo detail. Mist (#F6F8FA)
+keeps page backgrounds quiet, with pale blue surfaces for secondary cards.
+
+ROUTES AND SAMPLE TRIPS
+-----------------------
+All sample routes start in Dhaka:
+  Chattogram  — via Cumilla, Feni and Sitakunda              Fare ৳900
+  Cox's Bazar — via Cumilla, Chattogram and Ramu             Fare ৳1,800
+  Sylhet      — via Bhairab, Brahmanbaria and Habiganj       Fare ৳1,000
+  Rajshahi    — via Tangail and Natore                       Fare ৳850
+  Khulna      — via Mawa, Faridpur and Magura                Fare ৳900
+  Rangpur     — via Tangail, Bogura and Gaibandha             Fare ৳1,000
+  Barishal    — via Mawa and Bhanga                           Fare ৳750
+  Cumilla     — via Daudkandi and Chandina                    Fare ৳700
+
+The sample fleet contains eight coaches. The demo creates 12 upcoming trips:
+eight morning departures on the first day and four evening departures on the
+next day. Each bus has at most one trip per day in the starter timetable.
+Admins can add other stops, routes, coaches and schedules from the portal.
+
+PUBLIC FEATURES
+---------------
+Home: brand introduction, trip search, live data counts, how-it-works, notices,
+upcoming departures, sample reviews, FAQ and a contact form.
+
+Schedules: browse upcoming trips; search by origin, destination and date; view
+coach, departure time, remaining seats and fare. Passengers sign in to reserve.
+
+Routes: route cards show start, destination, intermediate stops and sample fare.
+Notices: public transport updates and boarding reminders.
+About / FAQ: explains the project and answers common booking questions.
+Contact: saves a passenger message for an admin to review.
+Feedback: visitors can submit a star rating and short review; admins can remove it.
+
+PASSENGER PORTAL
+----------------
+Registration: creates a passenger account with name, email, password, ID and
+optional phone. The app validates required fields and rejects duplicate IDs and
+emails in demo mode. Supabase confirmation settings may require email approval.
+
+Schedules and routes: signed-in passengers can review available services and
+their route details.
+
+Seat booking: choose a scheduled trip, select an unoccupied seat, choose bKash,
+Nagad or cash-on-board, then confirm. Online payment is only recorded as a demo;
+the site does not connect to a payment provider or transfer money. Non-cash demo
+bookings require a transaction reference. New bookings start as Pending.
+
+My bookings: see trip, seat, payment method, payment status and approval status.
+Passengers can cancel a Pending booking. Cancellation makes the seat available
+again. Approved bookings are not cancellable from the passenger page.
+
+Profile: update passenger name and phone. Notices: view the same announcements
+as the public site. Logout ends the current session.
+
+ADMIN PORTAL
+------------
+Overview: counts for coaches, routes, live trips, bookings and recorded revenue,
+plus booking activity and status charts.
+
+Coaches: add coaches with registration number and seat capacity; activate or
+deactivate coaches; delete coaches and their schedules.
+
+Routes: add routes with name, endpoints, stops and fare; review route cards;
+delete a route and its schedules.
+
+Schedules: create a future trip by choosing an active coach, route, date, time
+and seat count. The seat count cannot exceed coach capacity. Admins can cancel a
+schedule; its active bookings are cancelled with it.
+
+Bookings: search booking requests; change Pending, Approved or Cancelled status;
+record that payment has been received. Cancelling frees a seat, and restoring a
+cancelled booking checks that the trip and seat remain available.
+
+Passengers: review registered passenger profiles. Notices: publish and delete
+public announcements. Messages: read contact form submissions. Feedback:
+moderate submitted reviews. Logout ends the admin session.
+
+END-TO-END PASSENGER FLOW
+-------------------------
+1. Open Home or Schedules and select Dhaka, a destination and optional date.
+2. Review the matching trip, route, departure, fare and seats remaining.
+3. Register as a passenger, then sign in through the passenger portal.
+4. Open the trip and choose an available seat from the seat map.
+5. Select a payment method and confirm the request. A demo transaction ID is
+   required for bKash/Nagad; cash-on-board does not need one.
+6. The request appears as Pending in My Bookings and in the admin Bookings page.
+7. An admin reviews the request and approves or cancels it. The passenger can
+   track the result in My Bookings. The payment control records a status only.
+8. The passenger checks notices before departure and presents the booking
+   confirmation when boarding.
+
+END-TO-END ADMIN FLOW
+---------------------
+1. Sign in using the admin role.
+2. Check Overview, then maintain active coaches and route details.
+3. Create a dated schedule for an active coach and a route.
+4. Passengers find it on public Schedules and submit seat requests.
+5. Review each request, update its status, and mark payment received when
+   appropriate for the demonstration.
+6. Publish notices for service updates; review contact messages and feedback.
+7. Monitor seat availability and booking totals on the dashboard.
+
+RUN AND DATA MODES
+------------------
+Install dependencies with `npm install`, then run `npm run dev` and open the URL
+Vite prints. `npm run build` creates the production bundle. `npm run preview`
+serves that bundle locally.
+
+Without valid VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY values, the app uses
+browser localStorage demo data. Demo sign-in:
+  Admin:     admin@banglaenterprise.com / password
+  Passenger: passenger@banglaenterprise.com / password
+
+These shared demo credentials are for local demonstration only. Do not use them
+for real accounts. Other fictional passenger accounts are listed in README.txt.
+Demo data is stored under bangla_enterprise_tms_v2. Clearing that key and
+refreshing restores the starter dataset.
+
+With valid Supabase settings, account, route, schedule, booking, message and
+feedback data comes from Supabase. Run supabase/schema.sql in the Supabase SQL
+editor to set up or update tables, security policies, triggers and starter data.
+The SQL file is prepared in this project; this guide does not run it against a
+hosted database. Admin Auth users can be seeded with `npm run seed:users` after
+adding a server-side service role secret to .env. Never put that secret in a
+VITE_ variable or frontend code.
+
+FEATURE CHECK NOTES
+-------------------
+The route, trip, booking, messaging, feedback and admin-management code paths
+were reviewed, including seat selection, status changes, cancellation and data
+mode handling. `npm run build` passed. A preview-server smoke check returned
+HTTP 200 and the app root for all 19 public, passenger and admin HTML pages.
+There is no automated test command or browser automation package configured, so
+the UI forms were not individually clicked through in a real browser. Payments
+are demo records only.
+

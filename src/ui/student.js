@@ -26,10 +26,10 @@ export const studentViews = {
   },
   prof() {
     return head('My profile', 'Update your contact details.') +
-      `<div class="panel profile-panel"><form data-f="prof" class="profile-form"><div class="avatar">${esc(String(state.me.name || '?').slice(0, 1).toUpperCase())}</div><h3>${esc(state.me.name)}</h3><p class="muted">${esc(state.me.role === 'admin' ? 'Administrator' : 'Student')}</p>
+      `<div class="panel profile-panel"><form data-f="prof" class="profile-form"><div class="avatar">${esc(String(state.me.name || '?').slice(0, 1).toUpperCase())}</div><h3>${esc(state.me.name)}</h3><p class="muted">${esc(state.me.role === 'admin' ? 'Administrator' : 'Passenger')}</p>
       <label>Full name</label><input name="name" required maxlength="100" value="${esc(state.me.name)}">
       <label>Email</label><input value="${esc(state.me.email)}" disabled>
-      <label>User ID</label><input value="${esc(state.me.sid)}" disabled>
+      <label>Passenger ID</label><input value="${esc(state.me.sid)}" disabled>
       <label>Phone</label><input name="phone" maxlength="20" value="${esc(state.me.phone)}">
       <button class="btn" type="submit">Save changes</button></form></div>`
   }

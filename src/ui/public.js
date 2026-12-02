@@ -2,13 +2,12 @@ import { state, esc, upcoming } from '../state.js'
 import { head, table, noticeList, routeMap, steps, faq, feedbackSec } from './components.js'
 import { icon } from './icons.js'
 
-const HERO_IMAGE = '/8d0beb5c-28f9-4be9-b348-89b1d618e000-removebg-preview.png'
-const LOGO = '/images%20(2).png'
+const HERO_IMAGE = '/Bangla%20Enterprise%20Coach%20Bus.png'
 
 const HOW = [
   ['calendar', 'Check Schedule', 'View available routes and departure times.'],
   ['seat', 'Reserve Seat', 'Choose your trip and book a seat.'],
-  ['card', 'Payment Record', 'Get a payment record (academic demo).'],
+  ['card', 'Payment Record', 'Get a payment record (demo record).'],
   ['bus', 'Ride', 'Board the bus with your confirmed booking.']
 ]
 
@@ -29,28 +28,37 @@ export const searchBox = () => `<form class="search-card" data-f="search">
   <button class="btn search-submit" type="submit">${icon('search', 17)} Search Trips</button>
 </form>`
 
-const pubSched = (list, empty = 'No upcoming trips.') => `<div class="panel"><div class="panel-head"><h3>Upcoming trips</h3></div>${table(['Bus', 'Route', 'When', 'Seats left'], list.map(s => `<tr><td><b>${esc((state.db.buses.find(b => String(b.id) === String(s.bus)) || {}).name || '—')}</b></td><td>${esc((state.db.routes.find(r => String(r.id) === String(s.route)) || {}).name || '—')}</td><td>${esc(s.date)} · ${esc(s.time)}</td><td>${esc(s.avail)}</td></tr>`).join(''), empty)}</div>`
+const pubSched = (list, empty = 'No upcoming trips.') => {
+  const passenger = state.me?.role === 'student'
+  const action = passenger
+    ? s => `<button class="btn btn-sm" data-a="book" data-id="${s.id}" ${Number(s.avail) < 1 ? 'disabled' : ''}>Choose seat</button>`
+    : () => `<a class="btn btn-sm btn-ghost" href="/login.html?role=student">Sign in to book</a>`
+  return `<div class="panel"><div class="panel-head"><h3>Upcoming trips</h3></div>${table(['Bus', 'Route', 'When', 'Seats left', 'Fare', 'Booking'], list.map(s => {
+    const route = state.db.routes.find(r => String(r.id) === String(s.route))
+    return `<tr><td><b>${esc((state.db.buses.find(b => String(b.id) === String(s.bus)) || {}).name || '—')}</b></td><td>${esc(route?.name || '—')}</td><td>${esc(s.date)} · ${esc(s.time)}</td><td>${esc(s.avail)}</td><td>${route ? `৳${esc(route.fare)}` : '—'}</td><td>${action(s)}</td></tr>`
+  }).join(''), empty)}</div>`
+}
 
 export function publicView(p, query = new URLSearchParams()) {
   const up = upcoming()
   if (p === 'index') {
-    const students = state.db.studentCount || state.db.users.filter(u => u.role === 'student').length
+    const passengers = state.db.studentCount || state.db.users.filter(u => u.role === 'student').length
     const stats = [
       ['calendar', up.length, 'Upcoming Trips'],
       ['route', state.db.routes.length, 'Active Routes'],
-      ['users', students.toLocaleString(), 'Registered Students'],
-      ['bus', state.db.buses.length, 'University Buses']
+      ['users', passengers.toLocaleString(), 'Registered Passengers'],
+      ['bus', state.db.buses.length, 'Coaches in Fleet']
     ]
     const notices = state.db.notices.length
       ? [...state.db.notices].slice(-3).reverse().map(n => ({ title: n.title, date: n.date, tag: '' }))
       : FALLBACK_NOTICES
     return `<section class="hero home-hero">
-      <div class="hero-copy"><span class="pill-label">${icon('spark', 14)} University Transport Portal</span>
-        <h1>Book, Ride, &amp; Manage<br>Your <span class="gold">Campus Travel</span></h1>
-        <p class="hero-lead">A complete transport portal for AUB students. Check trip schedules, reserve your seat, and keep track of your payment record — all in one place.</p>
+      <div class="hero-copy"><span class="pill-label">${icon('spark', 14)} Bangla Enterprise Transport</span>
+        <h1>Every journey,<br><span class="gold">made comfortable.</span></h1>
+        <p class="hero-lead">Find your next destination, compare departure times, and reserve your coach seat in a few simple steps.</p>
         <div class="hero-actions"><a class="btn btn-accent" href="/register.html">Reserve a Seat ${icon('arrow', 17)}</a><a class="btn btn-outline-light" href="/schedules.html">${icon('calendar', 16)} View Schedules</a></div>
       </div>
-      <div class="hero-glyph hero-art"><img src="${HERO_IMAGE}" alt="AUB Transport bus"></div>
+      <div class="hero-glyph hero-art"><img src="${HERO_IMAGE}" alt="Bangla Enterprise intercity coach"></div>
     </section>
     ${searchBox()}
     <div class="stat-grid">${stats.slice(0, 4).map(([ic, v, l]) => `<div class="stat"><span class="stat-icon">${icon(ic, 22)}</span><span><b>${v}</b><span class="muted">${l}</span></span></div>`).join('')}</div>
@@ -64,7 +72,7 @@ export function publicView(p, query = new URLSearchParams()) {
     <section class="section"><div class="section-head"><div><span class="eyebrow">ANNOUNCEMENTS</span><h2>Latest notices</h2></div></div>${noticeList(false)}</section>
     ${feedbackSec()}
     <section class="section"><div class="section-head"><div><span class="eyebrow">FAQ</span><h2>Frequently asked questions</h2></div></div>${faq()}</section>
-    <section class="section contact-section" id="contact"><div class="section-head"><div><span class="eyebrow">GET IN TOUCH</span><h2>Contact us</h2></div></div><div class="grid cards contact-grid"><div class="card"><b>Transport Office</b><p class="muted">Main campus, transport counter</p><p class="muted">Office hours: Saturday to Thursday, 8:00 AM – 5:00 PM</p></div><form class="card contact-form" data-f="contact"><div class="form-grid"><div><label>Your name</label><input name="name" required maxlength="100"></div><div><label>Your email</label><input name="email" type="email" required maxlength="190"></div></div><label>Message</label><textarea name="body" required minlength="5" maxlength="1000" placeholder="Message"></textarea><button class="btn" type="submit">Send message</button></form></div></section>`
+    <section class="section contact-section" id="contact"><div class="section-head"><div><span class="eyebrow">GET IN TOUCH</span><h2>Contact us</h2></div></div><div class="grid cards contact-grid"><div class="card"><b>Passenger Support</b><p class="muted">Send us a message if you need help with your booking.</p><p class="muted">We are here to help with your travel plans.</p></div><form class="card contact-form" data-f="contact"><div class="form-grid"><div><label>Your name</label><input name="name" required maxlength="100"></div><div><label>Your email</label><input name="email" type="email" required maxlength="190"></div></div><label>Message</label><textarea name="body" required minlength="5" maxlength="1000" placeholder="Message"></textarea><button class="btn" type="submit">Send message</button></form></div></section>`
   }
   if (p === 'schedules') {
     let list = up
@@ -77,13 +85,14 @@ export function publicView(p, query = new URLSearchParams()) {
     }
     if (query.get('date')) list = list.filter(s => s.date === query.get('date'))
     const filtered = query.get('from') || query.get('to')
-    const empty = filtered ? 'No trips run in that direction. All current trips are inbound to AUB Campus.' : 'No upcoming trips.'
-    return head('Bus schedules', 'Upcoming trips. Log in as a user to book a seat.') + searchBox() + pubSched(list, empty)
+    const empty = filtered ? 'No trips run in that direction. Try another route or travel date.' : 'No upcoming trips.'
+    const hint = state.me?.role === 'student' ? 'Choose a trip and reserve a seat right here.' : 'Sign in as a passenger to choose a seat.'
+    return head('Bus schedules', hint) + searchBox() + pubSched(list, empty)
   }
   if (p === 'routes') return head('Routes', 'Stops and fares for every route.') + `<div class="grid cards">${state.db.routes.map(routeMap).join('') || '<p class="muted">No routes.</p>'}</div>`
   if (p === 'notices') return head('Notices', 'Latest transport announcements.') + noticeList(false)
-  return head('About', 'AUB Transport Management System') +
-    `<div class="panel about-panel"><span class="eyebrow">ABOUT THE PROJECT</span><h3>About the project</h3><p class="muted">AUB Transport is a web-based portal for university transport. Admins manage buses, routes, schedules and notices, while users book seats and track their requests.</p></div>
+  return head('About', 'Bangla Enterprise Transport') +
+    `<div class="panel about-panel"><span class="eyebrow">ABOUT THE PROJECT</span><h3>About the project</h3><p class="muted">Plan intercity journeys, browse coach services, reserve a seat, and track your booking in one convenient place.</p></div>
     <section class="section"><div class="section-head"><div><span class="eyebrow">HOW IT WORKS</span><h2>How it works</h2></div></div>${steps()}</section>
     <section class="section"><div class="section-head"><div><span class="eyebrow">FAQ</span><h2>Frequently asked questions</h2></div></div>${faq()}</section>`
 }

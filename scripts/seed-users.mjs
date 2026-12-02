@@ -19,11 +19,11 @@ if (!url || !key) {
 
 const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 const users = [
-  { email: 'admin@aub.edu.bd', password: 'password', full_name: 'AUB Administrator', student_id: '', phone: '', role: 'admin' },
-  { email: 'student@aub.edu.bd', password: 'password', full_name: 'Demo Student', student_id: 'AUB-2026-001', phone: '01700000000', role: 'student' },
-  { email: 'rahim@aub.edu.bd', password: 'password', full_name: 'Rahim Ahmed', student_id: 'AUB-2026-002', phone: '01700000001', role: 'student' },
-  { email: 'nusrat@aub.edu.bd', password: 'password', full_name: 'Nusrat Jahan', student_id: 'AUB-2026-003', phone: '01700000002', role: 'student' },
-  { email: 'tanvir@aub.edu.bd', password: 'password', full_name: 'Tanvir Hossain', student_id: 'AUB-2026-004', phone: '01700000003', role: 'student' }
+  { email: 'admin@banglaenterprise.com', password: 'password', full_name: 'Bangla Enterprise Admin', student_id: '', phone: '', role: 'admin' },
+  { email: 'passenger@banglaenterprise.com', password: 'password', full_name: 'Demo Passenger', student_id: 'BE-2026-001', phone: '01700000000', role: 'student' },
+  { email: 'rahim@banglaenterprise.com', password: 'password', full_name: 'Rahim Ahmed', student_id: 'BE-2026-002', phone: '01700000001', role: 'student' },
+  { email: 'nusrat@banglaenterprise.com', password: 'password', full_name: 'Nusrat Jahan', student_id: 'BE-2026-003', phone: '01700000002', role: 'student' },
+  { email: 'tanvir@banglaenterprise.com', password: 'password', full_name: 'Tanvir Hossain', student_id: 'BE-2026-004', phone: '01700000003', role: 'student' }
 ]
 
 const listed = await sb.auth.admin.listUsers()
@@ -46,10 +46,10 @@ for (const u of users) {
   else created++
 }
 
-const { error: roleError } = await sb.from('profiles').update({ role: 'admin' }).eq('email', 'admin@aub.edu.bd')
+const { error: roleError } = await sb.from('profiles').update({ role: 'admin' }).eq('email', 'admin@banglaenterprise.com')
 if (roleError) {
   console.error('Could not promote admin profile. Run this in Supabase SQL Editor:')
-  console.error("update public.profiles set role = 'admin' where email = 'admin@aub.edu.bd';")
+  console.error("update public.profiles set role = 'admin' where email = 'admin@banglaenterprise.com';")
 }
 
 console.log('Created ' + created + ' users, skipped ' + (users.length - created) + ' existing accounts.')

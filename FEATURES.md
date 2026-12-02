@@ -1,11 +1,11 @@
-# AUB Transport — Features
+# Bangla Enterprise Transport — Features
 
 A plain list of what the app can do today.
 
 ## Public site (any visitor)
 
 - Home page with hero, CTAs, and navigation
-- Live stats: upcoming trips, active routes, registered students, university buses
+- Live stats: upcoming trips, active routes, registered passengers, coaches in the fleet
 - Trip search by From, To, and Date
 - Swap button in the search form
 - Upcoming trips preview (4 trips, sorted by date/time)
@@ -19,12 +19,12 @@ A plain list of what the app can do today.
 - Notices page (newest first)
 - About page
 - Login page with separate User and Admin tabs
-- Registration page for students
+- Passenger registration page
 - Logout
 - Language toggle (English / Bangla)
 - Mobile navigation
 
-## Student portal (logged-in students)
+## Passenger portal (logged-in passengers)
 
 - Portal access guard (role checked)
 - Upcoming schedules list

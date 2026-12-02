@@ -1,7 +1,7 @@
 import { isLive, sb } from './config.js'
 
-const KEY = 'aub_tms_v2'
-const ME = 'aub_tms_me'
+const KEY = 'bangla_enterprise_tms_v2'
+const ME = 'bangla_enterprise_me'
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 const ok = v => ({ ok: true, ...v })
 const err = m => ({ ok: false, error: m })
@@ -11,29 +11,29 @@ const nextId = a => a.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1
 function seed() {
   const day = n => ymd(new Date(Date.now() + n * 864e5))
   const routes = [
-    ['Mirpur 10', 'Kazipara, Shewrapara, Agargaon', 30], ['Uttara', 'Airport, Banani, Mohakhali', 50],
-    ['Dhanmondi 27', 'Shyamoli, Kallyanpur, Technical', 40], ['Mohammadpur', 'Shankar, Dhanmondi 15, Asad Gate', 35],
-    ['Jatrabari', 'Sayedabad, Gulistan, Shahbagh', 55], ['Badda', 'Rampura, Malibagh, Farmgate', 45],
-    ['Savar Bus Stand', 'Hemayetpur, Amin Bazar, Gabtoli', 60], ['Khilgaon', 'Basabo, Motijheel, Banglamotor', 45]
-  ].map(([start, stops, fare], i) => ({ id: i + 1, name: `${start} – AUB Campus`, start, end: 'AUB Campus', stops, fare }))
+    ['Chattogram', 'Cumilla, Feni, Sitakunda', 900], ["Cox's Bazar", 'Cumilla, Chattogram, Ramu', 1800],
+    ['Sylhet', 'Bhairab, Brahmanbaria, Habiganj', 1000], ['Rajshahi', 'Tangail, Natore', 850],
+    ['Khulna', 'Mawa, Faridpur, Magura', 900], ['Rangpur', 'Tangail, Bogura, Gaibandha', 1000],
+    ['Barishal', 'Mawa, Bhanga, Barishal Sadar', 750], ['Cumilla', 'Daudkandi, Chandina', 700]
+  ].map(([destination, stops, fare], i) => ({ id: i + 1, name: `Dhaka – ${destination}`, start: 'Dhaka', end: destination, stops, fare }))
   const users = [
-    { id: 1, name: 'AUB Administrator', email: 'admin@aub.edu.bd', pw: 'password', role: 'admin', sid: '', phone: '' },
-    { id: 2, name: 'Demo Student', email: 'student@aub.edu.bd', pw: 'password', role: 'student', sid: 'AUB-2026-001', phone: '01700000000' },
-    ...[['Ayesha Rahman', 'ayesha.rahman'], ['Sabbir Hossain', 'sabbir.hossain'], ['Nusrat Jahan', 'nusrat.jahan'], ['Tanvir Ahmed', 'tanvir.ahmed'], ['Mehedi Hasan', 'mehedi.hasan'], ['Farzana Akter', 'farzana.akter'], ['Rafi Islam', 'rafi.islam']].map(([name, email], i) => ({ id: i + 3, name, email: `${email}@aub.edu.bd`, pw: 'password', role: 'student', sid: `AUB-2026-00${i + 2}`, phone: `0170000000${i + 1}` }))
+    { id: 1, name: 'Bangla Enterprise Admin', email: 'admin@banglaenterprise.com', pw: 'password', role: 'admin', sid: '', phone: '' },
+    { id: 2, name: 'Demo Passenger', email: 'passenger@banglaenterprise.com', pw: 'password', role: 'student', sid: 'BE-2026-001', phone: '01700000000' },
+    ...[['Ayesha Rahman', 'ayesha.rahman'], ['Sabbir Hossain', 'sabbir.hossain'], ['Nusrat Jahan', 'nusrat.jahan'], ['Tanvir Ahmed', 'tanvir.ahmed'], ['Mehedi Hasan', 'mehedi.hasan'], ['Farzana Akter', 'farzana.akter'], ['Rafi Islam', 'rafi.islam']].map(([name, email], i) => ({ id: i + 3, name, email: `${email}@banglaenterprise.com`, pw: 'password', role: 'student', sid: `BE-2026-00${i + 2}`, phone: `0170000000${i + 1}` }))
   ]
   const buses = [
-    ['AUB Campus Express', 'CHA-1234', 40], ['AUB City Shuttle', 'CHA-5678', 30], ['Green Campus Coach', 'GA-2468', 36], ['North Gate Shuttle', 'GHA-1357', 28], ['Evening Campus Link', 'KA-8642', 32]
+    ['Enterprise Executive Coach', 'CHA-1234', 40], ['Enterprise City Coach', 'CHA-5678', 36], ['Greenline Intercity Coach', 'GA-2468', 40], ['North Star Coach', 'GHA-1357', 32], ['Night Journey Coach', 'KA-8642', 36], ['Riverland Coach', 'CHA-9753', 40], ['Northern Express Coach', 'RAJ-4826', 36], ['Coastal Comfort Coach', 'CTG-7315', 40]
   ].map(([name, number, cap], i) => ({ id: i + 1, name, number: `DHAKA-METRO-${number}`, cap, status: 'Active' }))
-  const trips = [[1,1,'07:15'],[2,2,'07:30'],[3,3,'07:45'],[4,4,'08:00'],[1,5,'08:15'],[2,6,'08:30'],[3,7,'08:45'],[4,8,'09:00'],[5,1,'16:15'],[1,2,'16:30'],[2,4,'17:00'],[5,6,'17:30']]
+  const trips = [[1,1,'07:00'],[2,2,'07:30'],[3,3,'08:00'],[4,4,'08:30'],[5,5,'09:00'],[6,6,'09:30'],[7,7,'10:00'],[8,8,'10:30'],[5,1,'20:00'],[6,2,'20:30'],[7,3,'21:00'],[8,6,'21:30']]
   const schedules = trips.map(([bus, route, time], i) => ({ id: i + 1, bus, route, date: day(i < 8 ? 1 : 2), time, avail: buses[bus - 1].cap, status: 'Scheduled' }))
   const makeBooking = (uid, sch, seat, status, pay, paid) => { const s = schedules[sch - 1], r = routes[s.route - 1], u = users[uid - 1]; if (status !== 'Cancelled') s.avail--; return { id: uid - 1, uid, student: u.name, sid: u.sid, sch, bus: buses[s.bus - 1].name, route: r.name, date: s.date, time: s.time, seat, fare: r.fare, pay, trx: pay === 'cash' ? '' : `DEMO${uid}A8F`, paid, status, created: day(0) } }
   return { users, buses, routes, schedules,
     bookings: [makeBooking(2,1,3,'Approved','bkash',true),makeBooking(3,1,8,'Pending','cash',false),makeBooking(4,2,5,'Pending','nagad',false),makeBooking(5,3,11,'Approved','bkash',true),makeBooking(6,5,2,'Cancelled','cash',false),makeBooking(7,6,7,'Approved','nagad',true),makeBooking(8,9,4,'Pending','cash',false),makeBooking(9,10,14,'Approved','bkash',true)],
     notices: [
-      { id: 1, title: 'Schedule update: Route 3', body: 'The Dhanmondi morning departure leaves at 7:45 AM. Check your trip details before travel.', date: day(0) },
-      { id: 2, title: 'Weekend campus shuttle', body: 'A limited Saturday shuttle is available to reserve from the schedules page.', date: day(-1) },
+      { id: 1, title: "Cox's Bazar morning departure", body: "The first coach to Cox's Bazar leaves at 7:30 AM. Please arrive 15 minutes before departure.", date: day(0) },
+      { id: 2, title: 'Overnight coach service', body: 'Selected intercity routes have evening departures. Reserve your seat from the schedules page.', date: day(-1) },
       { id: 3, title: 'Seat reservation guidelines', body: 'Please arrive at your pickup point 10 minutes early and keep your booking confirmation ready.', date: day(-3) },
-      { id: 4, title: 'Welcome to AUB Transport', body: 'Browse schedules, reserve seats and manage your trip in one place. Demo payments are not processed.', date: day(-5) }
+      { id: 4, title: 'Welcome to Bangla Enterprise Transport', body: 'Browse schedules, reserve seats and manage your trip in one place. Demo payments are not processed.', date: day(-5) }
     ], messages: [], feedback: [
       { id: 1, name: 'Demo rider · Rahim', rating: 5, text: 'Booking my seat takes seconds, and I always know when the bus leaves.', date: day(-1) },
       { id: 2, name: 'Demo rider · Nusrat', rating: 5, text: 'The route map and fares are clear. No more waiting in long queues.', date: day(-2) },

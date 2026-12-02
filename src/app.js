@@ -16,6 +16,7 @@ const viewPage = P.view
 const query = new URLSearchParams(location.search)
 const emailOk = v => /^\S+@\S+\.\S+$/.test(String(v))
 const phoneOk = v => !v || /^[0-9+()\- ]{7,20}$/.test(String(v))
+let toastTimer
 const go = url => { state.navigating = true; location.href = url }
 const guard = (cond, msg, kind = 'e') => { if (cond) return true; say(msg, kind); return false }
 const showSkeleton = () => { el.innerHTML = skeleton(rolePage ? 'portal' : (page === 'login' || page === 'register' ? 'auth' : 'public')) }
@@ -24,6 +25,35 @@ const toggleNav = () => {
 }
 
 async function refresh() { state.db = await store.loadAll() }
+
+function filterRows(target) {
+  const input = [...el.querySelectorAll('[data-a="filter"]')].find(x => x.dataset.target === target)
+  const table = [...el.querySelectorAll('table[data-table]')].find(x => x.dataset.table === target)
+  if (!input || !table) return
+  const q = input.value.trim().toLowerCase()
+  const rows = [...table.querySelectorAll('tbody tr')].filter(row => !row.hasAttribute('data-filter-empty') && !row.querySelector('.empty-cell'))
+  let matches = 0
+  rows.forEach(row => {
+    const searchable = row.cloneNode(true)
+    searchable.querySelectorAll('button').forEach(button => button.remove())
+    searchable.querySelectorAll('select').forEach(select => select.replaceWith(document.createTextNode(select.value)))
+    row.hidden = !searchable.textContent.toLowerCase().includes(q)
+    if (!row.hidden) matches++
+  })
+  const empty = table.querySelector('[data-filter-empty]')
+  if (empty) empty.hidden = !q || !rows.length || matches > 0
+}
+
+function armToastDismiss() {
+  clearTimeout(toastTimer)
+  const toast = el.querySelector('.toast')
+  if (!toast) return
+  toastTimer = setTimeout(() => {
+    if (!toast.isConnected) return
+    toast.classList.add('toast-leaving')
+    setTimeout(() => toast.remove(), 220)
+  }, 5000)
+}
 
 function focusModal() {
   if (!state.pick) return
@@ -44,6 +74,7 @@ async function render() {
   }
   applyLang()
   focusModal()
+  armToastDismiss()
 }
 
 async function boot() {
@@ -138,28 +169,28 @@ async function action(a, id) {
     const s = state.db.schedules.find(x => String(x.sch) === String(b.sch))
     const r = await store.update('bookings', id, { status: 'Cancelled' })
     if (!guard(r.ok, r.error || 'Could not cancel this booking.')) return
-    if (s && s.status === 'Scheduled') await store.adjustSeats(b.sch, 1)
+    if (s && s.status === 'Scheduled' && store.mode === 'demo') await store.adjustSeats(b.sch, 1)
     say('Booking cancelled.')
   }
 }
 
 async function changeStatus(id, ns) {
   const b = state.db.bookings.find(x => String(x.id) === String(id))
-  if (!guard(b && ['Pending', 'Approved', 'Cancelled'].includes(ns), 'Invalid booking status.')) return render()
+  if (!guard(b && ['Pending', 'Approved', 'Cancelled'].includes(ns), 'Invalid booking status.')) return
   const s = state.db.schedules.find(x => String(x.id) === String(b.sch))
   const old = b.status
   let delta = 0
   if (old !== 'Cancelled' && ns === 'Cancelled') {
     delta = 1
   } else if (old === 'Cancelled' && ns !== 'Cancelled') {
-    if (!guard(s && s.status === 'Scheduled' && Number(s.avail) > 0, 'Schedule is unavailable or full.', 'w')) return render()
-    if (!guard(!state.db.bookings.some(x => String(x.id) !== String(id) && String(x.uid) === String(b.uid) && String(x.sch) === String(b.sch) && x.status !== 'Cancelled'), 'This user already has an active booking on that trip.', 'w')) return render()
-    if (!guard(!b.seat || !state.db.bookings.some(x => String(x.id) !== String(id) && String(x.sch) === String(b.sch) && Number(x.seat) === Number(b.seat) && x.status !== 'Cancelled'), 'That seat has since been taken.', 'w')) return render()
+    if (!guard(s && s.status === 'Scheduled' && Number(s.avail) > 0, 'Schedule is unavailable or full.', 'w')) return
+    if (!guard(!state.db.bookings.some(x => String(x.id) !== String(id) && String(x.uid) === String(b.uid) && String(x.sch) === String(b.sch) && x.status !== 'Cancelled'), 'This user already has an active booking on that trip.', 'w')) return
+    if (!guard(!b.seat || !state.db.bookings.some(x => String(x.id) !== String(id) && String(x.sch) === String(b.sch) && Number(x.seat) === Number(b.seat) && x.status !== 'Cancelled'), 'That seat has since been taken.', 'w')) return
     delta = -1
   }
   const r = await store.update('bookings', id, { status: ns })
   if (!guard(r.ok, r.error || 'Could not update this booking.')) return
-  if (delta) await store.adjustSeats(b.sch, delta)
+  if (delta && store.mode === 'demo') await store.adjustSeats(b.sch, delta)
   say('Booking updated.')
 }
 
@@ -228,7 +259,7 @@ async function form(f, d) {
       date: s.date, time: s.time, seat, fare: Number(r.fare), pay: d.pay, trx: d.trx.trim(), paid: false, status: 'Pending'
     })
     if (!guard(res.ok, res.error || 'Could not create this booking.')) return
-    await store.adjustSeats(s.id, -1)
+    if (store.mode === 'demo') await store.adjustSeats(s.id, -1)
     state.pick = null
     say(`Seat ${seat} requested. ${cash ? 'Pay on board.' : 'Payment recorded.'} Wait for admin approval.`)
     return
@@ -273,6 +304,7 @@ el.addEventListener('click', async e => {
   if (e.target.classList && e.target.classList.contains('mod')) { state.pick = null; await render(); return }
   const t = e.target.closest('[data-a]')
   if (!t || t.tagName === 'SELECT') return
+  if (t.dataset.a === 'filter') return
   if (t.dataset.a === 'tognav') { toggleNav(); return }
   if (t.dataset.a === 'swap') {
     const form = t.closest('form')
@@ -287,8 +319,13 @@ el.addEventListener('click', async e => {
     return
   }
   if (t.dataset.a === 'clearfilter') {
-    const input = el.querySelector(`[data-a="filter"][data-target="${t.dataset.target}"]`)
-    if (input) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })) }
+    const input = [...el.querySelectorAll('[data-a="filter"]')].find(x => x.dataset.target === t.dataset.target)
+    if (input) input.value = ''
+    filterRows(t.dataset.target)
+    return
+  }
+  if (t.dataset.a === 'applyfilter') {
+    filterRows(t.dataset.target)
     return
   }
   await action(t.dataset.a, t.dataset.id)
@@ -299,13 +336,13 @@ el.addEventListener('click', async e => {
 el.addEventListener('input', e => {
   const t = e.target
   if (!t.dataset || t.dataset.a !== 'filter') return
-  const table = el.querySelector(`table[data-table="${t.dataset.target}"]`)
-  if (!table) return
-  const q = t.value.trim().toLowerCase()
-  table.querySelectorAll('tbody tr').forEach(row => {
-    if (row.querySelector('.empty-cell')) return
-    row.hidden = !row.textContent.toLowerCase().includes(q)
-  })
+  filterRows(t.dataset.target)
+})
+
+el.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.dataset || e.target.dataset.a !== 'filter') return
+  e.preventDefault()
+  filterRows(e.target.dataset.target)
 })
 
 el.addEventListener('change', async e => {

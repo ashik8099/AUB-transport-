@@ -206,89 +206,109 @@ grant select, insert, update, delete on all tables in schema public to anon, aut
 grant usage, select on all sequences in schema public to anon, authenticated;
 grant execute on function public.student_count() to anon, authenticated;
 
+-- Update known starter data from the earlier university demo in place.
+-- Route and bus IDs stay the same, so existing bookings continue to reference them.
+with route_branding(old_start, destination, stops, fare) as (values
+  ('Uttara', 'Chattogram', 'Cumilla, Feni, Sitakunda', 900),
+  ('Mirpur 10', 'Cox''s Bazar', 'Cumilla, Chattogram, Ramu', 1800),
+  ('Dhanmondi 27', 'Sylhet', 'Bhairab, Brahmanbaria, Habiganj', 1000),
+  ('Mohammadpur', 'Rajshahi', 'Tangail, Natore', 850),
+  ('Jatrabari', 'Khulna', 'Mawa, Faridpur, Magura', 900),
+  ('Badda', 'Rangpur', 'Tangail, Bogura, Gaibandha', 1000),
+  ('Savar Bus Stand', 'Barishal', 'Mawa, Bhanga, Barishal Sadar', 750),
+  ('Khilgaon', 'Cumilla', 'Daudkandi, Chandina', 700)
+)
+update public.routes r
+set name = 'Dhaka – ' || b.destination, start_point = 'Dhaka', end_point = b.destination,
+    stops = b.stops, fare = b.fare
+from route_branding b
+where r.start_point = b.old_start and r.end_point in ('AUB Campus', 'Dhaka');
+
+update public.buses
+set name = case number
+  when 'DHAKA-METRO-CHA-1234' then 'Bangla Enterprise Executive Coach'
+  when 'DHAKA-METRO-CHA-5678' then 'Bangla Enterprise City Coach'
+  when 'DHAKA-METRO-GA-2468' then 'Greenline Intercity Coach'
+  when 'DHAKA-METRO-GHA-1357' then 'North Star Coach'
+  when 'DHAKA-METRO-KA-8642' then 'Night Journey Coach'
+end
+where number in ('DHAKA-METRO-CHA-1234','DHAKA-METRO-CHA-5678','DHAKA-METRO-GA-2468','DHAKA-METRO-GHA-1357','DHAKA-METRO-KA-8642');
+
+update public.bookings booking
+set route_name = route.name, bus_name = bus.name
+from public.schedules schedule
+join public.routes route on route.id = schedule.route_id
+join public.buses bus on bus.id = schedule.bus_id
+where booking.schedule_id = schedule.id
+  and route.start_point = 'Dhaka'
+  and route.end_point in ('Cox''s Bazar','Chattogram','Sylhet','Rajshahi','Khulna','Rangpur','Barishal','Cumilla');
+update public.notices set title = 'Welcome to Bangla Enterprise Transport',
+  body = 'Browse intercity routes, check coach schedules and reserve your seat online.'
+where title = 'Welcome to AUB Transport';
 insert into public.buses (name, number, capacity, status)
-values ('AUB Campus Express', 'DHAKA-METRO-CHA-1234', 40, 'Active'), ('AUB City Shuttle', 'DHAKA-METRO-CHA-5678', 30, 'Active')
+values ('Bangla Enterprise Executive Coach', 'DHAKA-METRO-CHA-1234', 40, 'Active'),
+       ('Bangla Enterprise City Coach', 'DHAKA-METRO-CHA-5678', 36, 'Active'),
+       ('Greenline Intercity Coach', 'DHAKA-METRO-GA-2468', 40, 'Active'),
+       ('North Star Coach', 'DHAKA-METRO-GHA-1357', 32, 'Active'),
+       ('Night Journey Coach', 'DHAKA-METRO-KA-8642', 36, 'Active'),
+       ('Riverland Coach', 'DHAKA-METRO-CHA-9753', 40, 'Active'),
+       ('Northern Express Coach', 'DHAKA-METRO-RAJ-4826', 36, 'Active'),
+       ('Coastal Comfort Coach', 'DHAKA-METRO-CTG-7315', 40, 'Active')
 on conflict (number) do nothing;
 
 insert into public.routes (name, start_point, end_point, stops, fare)
-values ('Mirpur – AUB Campus', 'Mirpur 10', 'AUB Campus', 'Kazipara, Shewrapara, Agargaon', 30),
-       ('Uttara – AUB Campus', 'Uttara', 'AUB Campus', 'Airport, Banani, Mohakhali', 50)
+values ('Dhaka – Chattogram', 'Dhaka', 'Chattogram', 'Cumilla, Feni, Sitakunda', 900),
+       ('Dhaka – Cox''s Bazar', 'Dhaka', 'Cox''s Bazar', 'Cumilla, Chattogram, Ramu', 1800),
+       ('Dhaka – Sylhet', 'Dhaka', 'Sylhet', 'Bhairab, Brahmanbaria, Habiganj', 1000),
+       ('Dhaka – Rajshahi', 'Dhaka', 'Rajshahi', 'Tangail, Natore', 850),
+       ('Dhaka – Khulna', 'Dhaka', 'Khulna', 'Mawa, Faridpur, Magura', 900),
+       ('Dhaka – Rangpur', 'Dhaka', 'Rangpur', 'Tangail, Bogura, Gaibandha', 1000),
+       ('Dhaka – Barishal', 'Dhaka', 'Barishal', 'Mawa, Bhanga, Barishal Sadar', 750),
+       ('Dhaka – Cumilla', 'Dhaka', 'Cumilla', 'Daudkandi, Chandina', 700)
 on conflict (name) do nothing;
 
+with trips(bus_number, destination, trip_time, trip_day) as (values
+  ('DHAKA-METRO-CHA-1234', 'Chattogram', '07:00'::time, 1),
+  ('DHAKA-METRO-CHA-5678', 'Cox''s Bazar', '07:30'::time, 1),
+  ('DHAKA-METRO-GA-2468', 'Sylhet', '08:00'::time, 1),
+  ('DHAKA-METRO-GHA-1357', 'Rajshahi', '08:30'::time, 1),
+  ('DHAKA-METRO-KA-8642', 'Khulna', '09:00'::time, 1),
+  ('DHAKA-METRO-CHA-9753', 'Rangpur', '09:30'::time, 1),
+  ('DHAKA-METRO-RAJ-4826', 'Barishal', '10:00'::time, 1),
+  ('DHAKA-METRO-CTG-7315', 'Cumilla', '10:30'::time, 1),
+  ('DHAKA-METRO-KA-8642', 'Chattogram', '20:00'::time, 2),
+  ('DHAKA-METRO-CHA-9753', 'Cox''s Bazar', '20:30'::time, 2),
+  ('DHAKA-METRO-RAJ-4826', 'Sylhet', '21:00'::time, 2),
+  ('DHAKA-METRO-CTG-7315', 'Rangpur', '21:30'::time, 2)
+)
 insert into public.schedules (bus_id, route_id, trip_date, trip_time, seats_available, status)
-select b.id, r.id, current_date + 1, '08:00'::time, 40, 'Scheduled'
-from public.buses b, public.routes r
-where b.number = 'DHAKA-METRO-CHA-1234' and r.name = 'Mirpur – AUB Campus'
-  and not exists (select 1 from public.schedules s where s.bus_id = b.id and s.route_id = r.id);
-
-insert into public.schedules (bus_id, route_id, trip_date, trip_time, seats_available, status)
-select b.id, r.id, current_date + 1, '08:30'::time, 30, 'Scheduled'
-from public.buses b, public.routes r
-where b.number = 'DHAKA-METRO-CHA-5678' and r.name = 'Uttara – AUB Campus'
-  and not exists (select 1 from public.schedules s where s.bus_id = b.id and s.route_id = r.id);
-
-insert into public.notices (title, body, publish_date)
-select 'Welcome to AUB Transport', 'Use this portal to check bus schedules and reserve your seat.', current_date
-where not exists (select 1 from public.notices where title = 'Welcome to AUB Transport');
-
--- Additional idempotent sample fleet and routes for a populated first run.
-insert into public.buses (name, number, capacity, status)
-values ('Green Campus Coach', 'DHAKA-METRO-GA-2468', 36, 'Active'),
-       ('North Gate Shuttle', 'DHAKA-METRO-GHA-1357', 28, 'Active'),
-       ('Evening Campus Link', 'DHAKA-METRO-KA-8642', 32, 'Active')
-on conflict (number) do nothing;
-
-insert into public.routes (name, start_point, end_point, stops, fare)
-values ('Dhanmondi 27 – AUB Campus', 'Dhanmondi 27', 'AUB Campus', 'Shyamoli, Kallyanpur, Technical', 40),
-       ('Mohammadpur – AUB Campus', 'Mohammadpur', 'AUB Campus', 'Shankar, Dhanmondi 15, Asad Gate', 35),
-       ('Jatrabari – AUB Campus', 'Jatrabari', 'AUB Campus', 'Sayedabad, Gulistan, Shahbagh', 55),
-       ('Badda – AUB Campus', 'Badda', 'AUB Campus', 'Rampura, Malibagh, Farmgate', 45),
-       ('Savar Bus Stand – AUB Campus', 'Savar Bus Stand', 'AUB Campus', 'Hemayetpur, Amin Bazar, Gabtoli', 60),
-       ('Khilgaon – AUB Campus', 'Khilgaon', 'AUB Campus', 'Basabo, Motijheel, Banglamotor', 45)
-on conflict (name) do nothing;
-
--- Seed one morning trip per route and several afternoon return trips.
-insert into public.schedules (bus_id, route_id, trip_date, trip_time, seats_available, status)
-select b.id, r.id, current_date + case when r.name like 'Khilgaon%' then 2 else 1 end,
-       case r.start_point
-         when 'Mirpur 10' then '07:15'::time
-         when 'Uttara' then '07:30'::time
-         when 'Dhanmondi 27' then '07:45'::time
-         when 'Mohammadpur' then '08:00'::time
-         when 'Jatrabari' then '08:15'::time
-         when 'Badda' then '08:30'::time
-         when 'Savar Bus Stand' then '08:45'::time
-         else '09:00'::time
-       end,
-       b.capacity, 'Scheduled'
-from public.routes r
-join public.buses b on b.number = case
-  when r.start_point in ('Mirpur 10', 'Jatrabari') then 'DHAKA-METRO-CHA-1234'
-  when r.start_point in ('Uttara', 'Badda') then 'DHAKA-METRO-CHA-5678'
-  when r.start_point in ('Dhanmondi 27', 'Savar Bus Stand') then 'DHAKA-METRO-GA-2468'
-  when r.start_point = 'Mohammadpur' then 'DHAKA-METRO-GHA-1357'
-  else 'DHAKA-METRO-KA-8642' end
+select b.id, r.id, current_date + t.trip_day, t.trip_time, b.capacity, 'Scheduled'
+from trips t
+join public.buses b on b.number = t.bus_number
+join public.routes r on r.end_point = t.destination and r.start_point = 'Dhaka'
 where not exists (
-  select 1 from public.schedules s where s.bus_id = b.id and s.route_id = r.id
-    and s.trip_date = current_date + case when r.name like 'Khilgaon%' then 2 else 1 end
+  select 1 from public.schedules s
+  where s.bus_id = b.id and s.route_id = r.id
+    and s.trip_date = current_date + t.trip_day and s.trip_time = t.trip_time
 );
 
 insert into public.notices (title, body, publish_date)
 select sample.title, sample.body, current_date - sample.age
 from (values
-  ('Schedule update: Route 3', 'The Dhanmondi morning departure leaves at 7:45 AM. Check your trip details before travel.', 0),
-  ('Weekend campus shuttle', 'A limited Saturday shuttle is available to reserve from the schedules page.', 1),
-  ('Seat reservation guidelines', 'Please arrive at your pickup point 10 minutes early and keep your booking confirmation ready.', 3)
+  ('Cox''s Bazar morning departure', 'The first coach to Cox''s Bazar leaves at 7:30 AM. Please arrive 15 minutes before departure.', 0),
+  ('Overnight coach service', 'Selected intercity routes have evening departures. Reserve your seat from the schedules page.', 1),
+  ('Passenger boarding reminder', 'Keep your booking confirmation ready and arrive at your pickup point before departure.', 3),
+  ('Welcome to Bangla Enterprise Transport', 'Browse intercity routes, check coach schedules and reserve your seat online.', 5)
 ) as sample(title, body, age)
 where not exists (select 1 from public.notices n where n.title = sample.title);
 
 insert into public.feedback (name, rating, text)
 select sample.name, sample.rating, sample.text
 from (values
-  ('Demo rider · Rahim', 5, 'Booking my seat takes seconds, and I always know when the bus leaves.'),
-  ('Demo rider · Nusrat', 5, 'The route map and fares are clear. No more waiting in long queues.'),
-  ('Demo rider · Tanvir', 4, 'Notices about schedule changes are quick and helpful.'),
-  ('Demo rider · Ayesha', 5, 'I can compare departure times and choose a convenient route.'),
-  ('Demo rider · Mehedi', 5, 'The booking status and payment record are easy to find.')
+  ('Demo rider · Rahim', 5, 'Booking my seat takes seconds, and I always know when the coach leaves.'),
+  ('Demo rider · Nusrat', 5, 'The route list and fares make it easy to plan my journey.'),
+  ('Demo rider · Tanvir', 4, 'Departure notices are quick and helpful.'),
+  ('Demo rider · Ayesha', 5, 'I can compare departure times and choose a route before I travel.'),
+  ('Demo rider · Mehedi', 5, 'My booking status and payment record are easy to find.')
 ) as sample(name, rating, text)
 where not exists (select 1 from public.feedback f where f.name = sample.name and f.text = sample.text);
